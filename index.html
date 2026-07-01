@@ -1,0 +1,864 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>METAMINE — Interactive Art Museum</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.0/p5.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&display=swap');
+    
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    
+    :root {
+      --gold: #FFD700;
+      --dark-gold: #B8860B;
+      --black: #0A0A0A;
+      --rupture: #FF4444;
+      --seal: #44FF44;
+      --void: #1A1A1A;
+    }
+    
+    body {
+      background: var(--black);
+      color: var(--gold);
+      font-family: 'JetBrains Mono', monospace;
+      overflow-x: hidden;
+      cursor: crosshair;
+    }
+    
+    #glitch-canvas {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: -1;
+      opacity: 0.3;
+    }
+    
+    .container {
+      position: relative;
+      z-index: 1;
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 40px 20px;
+    }
+    
+    header {
+      text-align: center;
+      margin-bottom: 60px;
+      animation: glitch-in 2s ease-out;
+    }
+    
+    @keyframes glitch-in {
+      0% { transform: translateX(-100%) skewX(20deg); opacity: 0; }
+      50% { transform: translateX(10%) skewX(-5deg); opacity: 0.5; }
+      100% { transform: translateX(0) skewX(0); opacity: 1; }
+    }
+    
+    h1 {
+      font-size: 72px;
+      font-weight: 700;
+      text-shadow: 
+        0 0 10px var(--gold),
+        0 0 20px var(--dark-gold),
+        3px 3px 0 var(--rupture),
+        -3px -3px 0 var(--seal);
+      letter-spacing: 8px;
+      animation: text-glitch 3s infinite;
+    }
+    
+    @keyframes text-glitch {
+      0%, 90%, 100% { text-shadow: 0 0 10px var(--gold), 0 0 20px var(--dark-gold); }
+      92% { text-shadow: 3px 0 var(--rupture), -3px 0 var(--seal); }
+      94% { text-shadow: -3px 0 var(--rupture), 3px 0 var(--seal); }
+      96% { text-shadow: 0 3px var(--rupture), 0 -3px var(--seal); }
+    }
+    
+    .tagline {
+      font-size: 14px;
+      color: var(--dark-gold);
+      margin-top: 10px;
+      letter-spacing: 4px;
+    }
+    
+    .museum-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 30px;
+      margin-bottom: 60px;
+    }
+    
+    .exhibit {
+      background: var(--void);
+      border: 1px solid var(--dark-gold);
+      border-radius: 8px;
+      padding: 20px;
+      transition: all 0.3s;
+      animation: fade-up 0.8s ease-out backwards;
+    }
+    
+    .exhibit:nth-child(1) { animation-delay: 0.1s; }
+    .exhibit:nth-child(2) { animation-delay: 0.2s; }
+    .exhibit:nth-child(3) { animation-delay: 0.3s; }
+    .exhibit:nth-child(4) { animation-delay: 0.4s; }
+    .exhibit:nth-child(5) { animation-delay: 0.5s; }
+    .exhibit:nth-child(6) { animation-delay: 0.6s; }
+    
+    @keyframes fade-up {
+      from { transform: translateY(30px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+    
+    .exhibit:hover {
+      border-color: var(--gold);
+      box-shadow: 0 0 30px rgba(255, 215, 0, 0.2);
+      transform: translateY(-5px);
+    }
+    
+    .exhibit h2 {
+      font-size: 18px;
+      margin-bottom: 10px;
+      color: var(--gold);
+    }
+    
+    .exhibit canvas {
+      width: 100%;
+      height: 200px;
+      background: var(--black);
+      border-radius: 4px;
+      margin-bottom: 10px;
+    }
+    
+    .exhibit p {
+      font-size: 12px;
+      color: #888;
+      line-height: 1.6;
+    }
+    
+    .interactive-zone {
+      background: var(--void);
+      border: 2px solid var(--dark-gold);
+      border-radius: 12px;
+      padding: 30px;
+      margin-bottom: 60px;
+    }
+    
+    .interactive-zone h2 {
+      font-size: 24px;
+      margin-bottom: 20px;
+      text-align: center;
+    }
+    
+    #metamine-grid {
+      display: grid;
+      grid-template-columns: repeat(10, 1fr);
+      gap: 2px;
+      max-width: 500px;
+      margin: 0 auto 20px;
+    }
+    
+    .grid-cell {
+      aspect-ratio: 1;
+      background: var(--black);
+      border: 1px solid #333;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      transition: all 0.2s;
+    }
+    
+    .grid-cell:hover {
+      background: #222;
+      border-color: var(--gold);
+    }
+    
+    .grid-cell.mine {
+      background: var(--rupture);
+      color: white;
+    }
+    
+    .grid-cell.revealed {
+      background: #1a1a1a;
+      color: var(--dark-gold);
+    }
+    
+    .controls {
+      display: flex;
+      gap: 10px;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+    
+    button {
+      background: var(--black);
+      color: var(--gold);
+      border: 1px solid var(--dark-gold);
+      padding: 10px 20px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    
+    button:hover {
+      background: var(--gold);
+      color: var(--black);
+    }
+    
+    #output {
+      margin-top: 20px;
+      padding: 15px;
+      background: var(--black);
+      border: 1px solid #333;
+      border-radius: 4px;
+      font-size: 12px;
+      max-height: 200px;
+      overflow-y: auto;
+    }
+    
+    #seal-display {
+      margin-top: 20px;
+      padding: 10px;
+      background: var(--black);
+      border: 1px solid var(--seal);
+      border-radius: 4px;
+      font-size: 10px;
+      color: var(--seal);
+      word-break: break-all;
+      text-align: center;
+    }
+    
+    .shader-section {
+      margin-bottom: 60px;
+    }
+    
+    #shader-canvas {
+      width: 100%;
+      height: 400px;
+      border: 1px solid var(--dark-gold);
+      border-radius: 8px;
+    }
+    
+    footer {
+      text-align: center;
+      padding: 40px;
+      border-top: 1px solid #333;
+      font-size: 10px;
+      color: #666;
+    }
+    
+    footer a {
+      color: var(--gold);
+      text-decoration: none;
+    }
+    
+    .glitch-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 1000;
+      mix-blend-mode: screen;
+    }
+    
+    .scanlines {
+      background: repeating-linear-gradient(
+        0deg,
+        rgba(0, 0, 0, 0.15),
+        rgba(0, 0, 0, 0.15) 1px,
+        transparent 1px,
+        transparent 2px
+      );
+    }
+  </style>
+</head>
+<body>
+  <canvas id="glitch-canvas"></canvas>
+  <div class="glitch-overlay scanlines"></div>
+  
+  <div class="container">
+    <header>
+      <h1>METAMINE</h1>
+      <div class="tagline">SWEEP THE FIELD · COLLAPSE THE CUBE · RENDER THE PROOF</div>
+    </header>
+    
+    <section class="museum-grid">
+      <div class="exhibit">
+        <h2>☉ Sacred Hexagon</h2>
+        <canvas id="art-1"></canvas>
+        <p>Metatron's Cube rendered through mine resonance. Each node is a proof step.</p>
+      </div>
+      
+      <div class="exhibit">
+        <h2>◇ Rupture Matrix</h2>
+        <canvas id="art-2"></canvas>
+        <p>Dense minefield detonation pattern. Explosions propagate through the grid.</p>
+      </div>
+      
+      <div class="exhibit">
+        <h2>△ Glitch Wave</h2>
+        <canvas id="art-3"></canvas>
+        <p>Alternating mine/safe cells create wave interference. Output is the proof.</p>
+      </div>
+      
+      <div class="exhibit">
+        <h2>⬡ Nested Collapse</h2>
+        <canvas id="art-4"></canvas>
+        <p>Concentric squares of mines. Each layer collapses into the next.</p>
+      </div>
+      
+      <div class="exhibit">
+        <h2>⌹ Void Field</h2>
+        <canvas id="art-5"></canvas>
+        <p>Sparse mines in empty space. The silence between detonations.</p>
+      </div>
+      
+      <div class="exhibit">
+        <h2>○ Seal Trace</h2>
+        <canvas id="art-6"></canvas>
+        <p>Execution path rendered as sacred geometry. The journey is the proof.</p>
+      </div>
+    </section>
+    
+    <section class="interactive-zone">
+      <h2>⛏ INTERACTIVE MINEFIELD</h2>
+      <div id="metamine-grid"></div>
+      <div class="controls">
+        <button onclick="sweepMinefield()">SWEEP</button>
+        <button onclick="resetMinefield()">RESET</button>
+        <button onclick="randomizeMinefield()">RANDOMIZE</button>
+        <button onclick="executeMetamine()">EXECUTE</button>
+      </div>
+      <div id="output">Click cells to place mines, then sweep to execute.</div>
+      <div id="seal-display">SEAL: awaiting execution...</div>
+    </section>
+    
+    <section class="shader-section">
+      <h2 style="text-align: center; margin-bottom: 20px;">◈ RUPTURE SHADER</h2>
+      <canvas id="shader-canvas"></canvas>
+    </section>
+    
+    <footer>
+      <p>METAMINE — A 2D esolang where every program is a minefield</p>
+      <p style="margin-top: 10px;">Part of the <a href="https://github.com/SNAPKITTYWEST">SNAPKITTYWEST</a> constellation</p>
+      <p style="margin-top: 10px; color: #444;">The code becomes the artifact</p>
+    </footer>
+  </div>
+
+  <script>
+    // ═══════════════════════════════════════════════════════════
+    // METAMINE INTERPRETER (Browser Version)
+    // ═══════════════════════════════════════════════════════════
+    
+    const SYMBOLS = {
+      VOID: '0', SEED: '1', DROP: '2', FUSE: '3', CUT: '4',
+      FORGE: '5', ECHO: '6', LISTEN: '7', GATE: '8',
+      RUPTURE: 'M', SEAL: 'Ω', ORIGIN: '☉', CUBE: '◇',
+      TRIANGLE: '△', HEXAGON: '⬡', PENTACLE: '⌹', CIRCLE: '○'
+    };
+    
+    const CELL_TYPES = {
+      NOP: ['0', '☉', '◇', '△', '⬡', '⌹', '○'],
+      PUSH: ['1'], POP: ['2'], ADD: ['3'], SUB: ['4'],
+      MUL: ['5'], OUTPUT: ['6'], INPUT: ['7'], JUMP: ['8'],
+      MINE: ['M'], HALT: ['Ω']
+    };
+    
+    function parseGrid(source) {
+      const lines = source.trim().split('\n').map(l => l.trim()).filter(l => l.length > 0);
+      const height = lines.length;
+      const width = Math.max(...lines.map(l => l.split(/\s+/).length));
+      const grid = [];
+      const mines = [];
+      
+      for (let y = 0; y < height; y++) {
+        const row = lines[y].split(/\s+/);
+        grid[y] = [];
+        for (let x = 0; x < width; x++) {
+          const cell = row[x] || '0';
+          grid[y][x] = { symbol: cell, x, y, revealed: false, resonance: 0 };
+          if (cell === 'M') mines.push({ x, y });
+        }
+      }
+      
+      for (let y = 0; y < height; y++) {
+        for (let x = 0; x < width; x++) {
+          if (grid[y][x].symbol === 'M') { grid[y][x].resonance = -1; continue; }
+          let count = 0;
+          for (let dy = -1; dy <= 1; dy++) {
+            for (let dx = -1; dx <= 1; dx++) {
+              if (dx === 0 && dy === 0) continue;
+              const nx = x + dx, ny = y + dy;
+              if (nx >= 0 && nx < width && ny >= 0 && ny < height && grid[ny][nx].symbol === 'M') count++;
+            }
+          }
+          grid[y][x].resonance = count;
+        }
+      }
+      
+      return { grid, mines, width, height };
+    }
+    
+    function findNearestMine(grid, x, y, width, height, dir) {
+      let cx = x + dir.dx, cy = y + dir.dy, steps = 0;
+      while (steps < Math.max(width, height) * 2) {
+        if (cx < 0 || cx >= width || cy < 0 || cy >= height) { cx -= dir.dx; cy -= dir.dy; break; }
+        if (grid[cy][cx].symbol === 'M') return { x: cx, y: cy, steps };
+        cx += dir.dx; cy += dir.dy; steps++;
+      }
+      return { x: cx, y: cy, steps };
+    }
+    
+    function runMetamine(source) {
+      const { grid, mines, width, height } = parseGrid(source);
+      const state = {
+        stack: [], trace: [], output: '', cursor: { x: 0, y: 0 },
+        direction: { dx: 1, dy: 0 }, steps: 0, halted: false, ruptures: []
+      };
+      
+      const push = v => state.stack.push(v);
+      const pop = () => state.stack.pop() || 0;
+      const peek = () => state.stack[state.stack.length - 1] || 0;
+      
+      while (!state.halted && state.steps < 10000) {
+        const { x, y } = state.cursor;
+        const cell = grid[y]?.[x];
+        if (!cell) { state.halted = true; break; }
+        
+        const sym = cell.symbol;
+        cell.revealed = true;
+        
+        if (CELL_TYPES.NOP.includes(sym)) state.trace.push({ op: 'NOP', x, y, step: state.steps });
+        else if (CELL_TYPES.PUSH.includes(sym)) { push(cell.resonance); state.trace.push({ op: 'SEED', x, y, step: state.steps }); }
+        else if (CELL_TYPES.POP.includes(sym)) { pop(); state.trace.push({ op: 'DROP', x, y, step: state.steps }); }
+        else if (CELL_TYPES.ADD.includes(sym)) { const a = pop(), b = pop(); push(a + b); state.trace.push({ op: 'FUSE', x, y, step: state.steps }); }
+        else if (CELL_TYPES.SUB.includes(sym)) { const a = pop(), b = pop(); push(b - a); state.trace.push({ op: 'CUT', x, y, step: state.steps }); }
+        else if (CELL_TYPES.MUL.includes(sym)) { const a = pop(), b = pop(); push(a * b); state.trace.push({ op: 'FORGE', x, y, step: state.steps }); }
+        else if (CELL_TYPES.OUTPUT.includes(sym)) {
+          const val = pop();
+          state.output += (val >= 32 && val <= 126) ? String.fromCharCode(val) : `[${val}]`;
+          state.trace.push({ op: 'ECHO', x, y, step: state.steps });
+        }
+        else if (CELL_TYPES.JUMP.includes(sym)) {
+          const t = findNearestMine(grid, x, y, width, height, state.direction);
+          state.cursor.x = t.x; state.cursor.y = t.y;
+          state.trace.push({ op: 'GATE', x, y, step: state.steps });
+        }
+        else if (CELL_TYPES.MINE.includes(sym)) {
+          const top = peek();
+          if (top !== 0) {
+            state.ruptures.push({ x, y, power: top, step: state.steps });
+            for (let dy = -1; dy <= 1; dy++)
+              for (let dx = -1; dx <= 1; dx++) {
+                const nx = x + dx, ny = y + dy;
+                if (nx >= 0 && nx < width && ny >= 0 && ny < height) grid[ny][nx].revealed = true;
+              }
+          }
+          state.trace.push({ op: 'RUPTURE', x, y, step: state.steps });
+        }
+        else if (CELL_TYPES.HALT.includes(sym)) {
+          state.halted = true;
+          state.trace.push({ op: 'SEAL', x, y, step: state.steps });
+        }
+        
+        state.steps++;
+        state.cursor.x += state.direction.dx;
+        state.cursor.y += state.direction.dy;
+        
+        if (state.cursor.x < 0) { state.cursor.x = width - 1; state.cursor.y = Math.max(0, state.cursor.y - 1); }
+        else if (state.cursor.x >= width) { state.cursor.x = 0; state.cursor.y = Math.min(height - 1, state.cursor.y + 1); }
+        if (state.cursor.y < 0 || state.cursor.y >= height) state.halted = true;
+      }
+      
+      const traceStr = state.trace.map(t => `${t.op}:${t.x},${t.y}`).join('|');
+      const hash = Array.from({ length: 64 }, () => Math.floor(Math.random() * 16).toString(16)).join('');
+      
+      return { state, grid, width, height, seal: { hash, steps: state.steps, output: state.output } };
+    }
+    
+    // ═══════════════════════════════════════════════════════════
+    // BACKGROUND GLITCH CANVAS
+    // ═══════════════════════════════════════════════════════════
+    
+    const glitchCanvas = document.getElementById('glitch-canvas');
+    const glitchCtx = glitchCanvas.getContext('2d');
+    
+    function resizeGlitch() {
+      glitchCanvas.width = window.innerWidth;
+      glitchCanvas.height = window.innerHeight;
+    }
+    resizeGlitch();
+    window.addEventListener('resize', resizeGlitch);
+    
+    function drawGlitch() {
+      const w = glitchCanvas.width, h = glitchCanvas.height;
+      glitchCtx.fillStyle = 'rgba(10, 10, 10, 0.1)';
+      glitchCtx.fillRect(0, 0, w, h);
+      
+      // Random glitch bars
+      if (Math.random() > 0.95) {
+        const y = Math.random() * h;
+        const barH = 2 + Math.random() * 10;
+        glitchCtx.fillStyle = `rgba(255, 68, 68, ${0.1 + Math.random() * 0.3})`;
+        glitchCtx.fillRect(0, y, w, barH);
+      }
+      
+      // Noise
+      for (let i = 0; i < 100; i++) {
+        const x = Math.random() * w;
+        const y = Math.random() * h;
+        glitchCtx.fillStyle = `rgba(255, 215, 0, ${Math.random() * 0.1})`;
+        glitchCtx.fillRect(x, y, 1, 1);
+      }
+      
+      requestAnimationFrame(drawGlitch);
+    }
+    drawGlitch();
+    
+    // ═══════════════════════════════════════════════════════════
+    // EXHIBIT CANVASES (p5.js)
+    // ═══════════════════════════════════════════════════════════
+    
+    const exhibits = [
+      { id: 'art-1', type: 'sacred' },
+      { id: 'art-2', type: 'rupture' },
+      { id: 'art-3', type: 'wave' },
+      { id: 'art-4', type: 'nested' },
+      { id: 'art-5', type: 'void' },
+      { id: 'art-6', type: 'trace' }
+    ];
+    
+    exhibits.forEach((exhibit, idx) => {
+      new p5((p) => {
+        p.setup = () => {
+          const canvas = p.createCanvas(280, 200);
+          canvas.parent(exhibit.id);
+          p.background(10);
+        };
+        
+        p.draw = () => {
+          p.background(10, 5);
+          
+          const t = p.frameCount * 0.02;
+          const cx = 140, cy = 100;
+          
+          if (exhibit.type === 'sacred') {
+            // Metatron's Cube
+            p.stroke(255, 215, 0, 50);
+            p.strokeWeight(0.5);
+            for (let i = 0; i < 6; i++) {
+              const a1 = (Math.PI * 2 * i) / 6 + t;
+              const a2 = (Math.PI * 2 * (i + 1)) / 6 + t;
+              p.line(cx + Math.cos(a1) * 60, cy + Math.sin(a1) * 60,
+                     cx + Math.cos(a2) * 60, cy + Math.sin(a2) * 60);
+              p.line(cx, cy, cx + Math.cos(a1) * 60, cy + Math.sin(a1) * 60);
+            }
+            p.fill(255, 215, 0, 200);
+            p.noStroke();
+            for (let i = 0; i < 6; i++) {
+              const a = (Math.PI * 2 * i) / 6 + t;
+              p.circle(cx + Math.cos(a) * 60, cy + Math.sin(a) * 60, 8);
+            }
+            p.circle(cx, cy, 12);
+          }
+          else if (exhibit.type === 'rupture') {
+            p.noStroke();
+            for (let i = 0; i < 8; i++) {
+              const x = 30 + i * 30;
+              const y = 40 + Math.sin(t + i) * 30;
+              const isMine = Math.sin(i * 2.7) > 0.3;
+              p.fill(isMine ? p.color(255, 68, 68) : p.color(184, 134, 11));
+              p.circle(x, y, isMine ? 20 : 12);
+            }
+          }
+          else if (exhibit.type === 'wave') {
+            p.noFill();
+            p.stroke(255, 215, 0, 100);
+            for (let i = 0; i < 5; i++) {
+              p.beginShape();
+              for (let x = 0; x < 280; x += 5) {
+                const y = cy + Math.sin(x * 0.05 + t + i) * (30 + i * 10);
+                p.vertex(x, y);
+              }
+              p.endShape();
+            }
+          }
+          else if (exhibit.type === 'nested') {
+            p.stroke(255, 215, 0, 100);
+            p.noFill();
+            for (let i = 0; i < 6; i++) {
+              const size = 30 + i * 25 + Math.sin(t + i) * 10;
+              p.rect(cx - size/2, cy - size/2, size, size);
+            }
+          }
+          else if (exhibit.type === 'void') {
+            p.noStroke();
+            for (let i = 0; i < 20; i++) {
+              const x = (i * 37 + t * 20) % 280;
+              const y = 100 + Math.sin(i + t) * 60;
+              p.fill(255, 215, 0, 30 + Math.random() * 50);
+              p.circle(x, y, 3 + Math.random() * 5);
+            }
+          }
+          else if (exhibit.type === 'trace') {
+            p.stroke(68, 255, 68, 80);
+            p.strokeWeight(1);
+            p.noFill();
+            p.beginShape();
+            for (let i = 0; i < 50; i++) {
+              const angle = i * 0.3 + t;
+              const r = 20 + i * 1.5;
+              p.vertex(cx + Math.cos(angle) * r, cy + Math.sin(angle) * r);
+            }
+            p.endShape();
+          }
+        };
+      });
+    });
+    
+    // ═══════════════════════════════════════════════════════════
+    // INTERACTIVE MINEFIELD
+    // ═══════════════════════════════════════════════════════════
+    
+    const GRID_SIZE = 10;
+    let minefield = Array.from({ length: GRID_SIZE }, () => 
+      Array.from({ length: GRID_SIZE }, () => '0')
+    );
+    
+    function renderMinefield() {
+      const container = document.getElementById('metamine-grid');
+      container.innerHTML = '';
+      
+      for (let y = 0; y < GRID_SIZE; y++) {
+        for (let x = 0; x < GRID_SIZE; x++) {
+          const cell = document.createElement('div');
+          cell.className = 'grid-cell';
+          cell.textContent = minefield[y][x];
+          cell.onclick = () => toggleCell(x, y);
+          if (minefield[y][x] === 'M') cell.classList.add('mine');
+          container.appendChild(cell);
+        }
+      }
+    }
+    
+    function toggleCell(x, y) {
+      if (minefield[y][x] === '0') minefield[y][x] = 'M';
+      else if (minefield[y][x] === 'M') minefield[y][x] = '0';
+      renderMinefield();
+    }
+    
+    function resetMinefield() {
+      minefield = Array.from({ length: GRID_SIZE }, () => 
+        Array.from({ length: GRID_SIZE }, () => '0')
+      );
+      minefield[0][0] = '☉';
+      minefield[GRID_SIZE-1][GRID_SIZE-1] = 'Ω';
+      renderMinefield();
+      document.getElementById('output').textContent = 'Minefield reset. Place mines and execute.';
+      document.getElementById('seal-display').textContent = 'SEAL: awaiting execution...';
+    }
+    
+    function randomizeMinefield() {
+      minefield = Array.from({ length: GRID_SIZE }, () => 
+        Array.from({ length: GRID_SIZE }, () => Math.random() > 0.8 ? 'M' : '0')
+      );
+      minefield[0][0] = '☉';
+      minefield[GRID_SIZE-1][GRID_SIZE-1] = 'Ω';
+      renderMinefield();
+    }
+    
+    function sweepMinefield() {
+      const cells = document.querySelectorAll('.grid-cell');
+      cells.forEach((cell, i) => {
+        setTimeout(() => {
+          cell.style.background = '#222';
+          cell.style.borderColor = '#FFD700';
+        }, i * 20);
+      });
+    }
+    
+    function executeMetamine() {
+      const source = minefield.map(row => row.join(' ')).join('\n');
+      const result = runMetamine(source);
+      
+      document.getElementById('output').innerHTML = `
+        <div style="color: #44FF44;">EXECUTION COMPLETE</div>
+        <div>Steps: ${result.state.steps}</div>
+        <div>Output: ${result.state.output || '(none)'}</div>
+        <div>Ruptures: ${result.state.ruptures.length}</div>
+        <div style="margin-top: 10px; color: #888;">Trace: ${result.state.trace.map(t => t.op).join(' → ')}</div>
+      `;
+      
+      document.getElementById('seal-display').textContent = `SEAL: ${result.seal.hash}`;
+      
+      // Animate rupture effects
+      result.state.ruptures.forEach((r, i) => {
+        setTimeout(() => {
+          const idx = r.y * GRID_SIZE + r.x;
+          const cells = document.querySelectorAll('.grid-cell');
+          if (cells[idx]) {
+            cells[idx].style.background = '#FF4444';
+            cells[idx].style.boxShadow = '0 0 20px #FF4444';
+            setTimeout(() => {
+              cells[idx].style.background = '#1a1a1a';
+              cells[idx].style.boxShadow = 'none';
+            }, 500);
+          }
+        }, i * 200);
+      });
+    }
+    
+    renderMinefield();
+    
+    // ═══════════════════════════════════════════════════════════
+    // RUPTURE SHADER (WebGL)
+    // ═══════════════════════════════════════════════════════════
+    
+    const shaderCanvas = document.getElementById('shader-canvas');
+    const gl = shaderCanvas.getContext('webgl');
+    
+    if (gl) {
+      shaderCanvas.width = shaderCanvas.clientWidth;
+      shaderCanvas.height = shaderCanvas.clientHeight;
+      
+      const vsSource = `
+        attribute vec2 position;
+        void main() { gl_Position = vec4(position, 0.0, 1.0); }
+      `;
+      
+      const fsSource = `
+        precision mediump float;
+        uniform float time;
+        uniform vec2 resolution;
+        uniform vec2 mouse;
+        
+        float random(vec2 st) {
+          return fract(sin(dot(st.xy, vec2(12.9898, 78.233))) * 43758.5453123);
+        }
+        
+        void main() {
+          vec2 uv = gl_FragCoord.xy / resolution.xy;
+          
+          // Base color
+          vec3 color = vec3(0.04, 0.04, 0.04);
+          
+          // Grid
+          vec2 grid = fract(uv * 20.0);
+          if (grid.x < 0.05 || grid.y < 0.05) {
+            color = vec3(0.1, 0.08, 0.02);
+          }
+          
+          // Mines (red dots)
+          vec2 minePos = floor(uv * 20.0);
+          float mineRand = random(minePos);
+          if (mineRand > 0.85) {
+            float dist = length(fract(uv * 20.0) - 0.5);
+            if (dist < 0.3) {
+              float pulse = sin(time * 3.0 + mineRand * 10.0) * 0.5 + 0.5;
+              color = mix(vec3(0.2, 0.02, 0.02), vec3(1.0, 0.27, 0.27), pulse);
+            }
+          }
+          
+          // Rupture waves
+          float rupture = 0.0;
+          for (float i = 0.0; i < 5.0; i++) {
+            float angle = i * 1.256;
+            vec2 center = vec2(0.5 + cos(angle + time) * 0.3, 0.5 + sin(angle + time) * 0.3);
+            float dist = length(uv - center);
+            rupture += 0.01 / (dist + 0.01);
+          }
+          color += vec3(rupture * 0.1, rupture * 0.02, rupture * 0.02);
+          
+          // Glitch bars
+          float glitch = step(0.98, random(vec2(time * 0.1, floor(uv.y * 20.0))));
+          color = mix(color, vec3(1.0, 0.27, 0.27), glitch * 0.5);
+          
+          // Mouse interaction
+          float mouseDist = length(uv - mouse);
+          color += vec3(0.5, 0.42, 0.0) * (0.01 / (mouseDist + 0.01));
+          
+          // Scan lines
+          float scanline = sin(uv.y * 200.0) * 0.02;
+          color += scanline;
+          
+          gl_FragColor = vec4(color, 1.0);
+        }
+      `;
+      
+      function createShader(gl, type, source) {
+        const shader = gl.createShader(type);
+        gl.shaderSource(shader, source);
+        gl.compileShader(shader);
+        return shader;
+      }
+      
+      const vs = createShader(gl, gl.VERTEX_SHADER, vsSource);
+      const fs = createShader(gl, gl.FRAGMENT_SHADER, fsSource);
+      
+      const program = gl.createProgram();
+      gl.attachShader(program, vs);
+      gl.attachShader(program, fs);
+      gl.linkProgram(program);
+      gl.useProgram(program);
+      
+      const vertices = new Float32Array([-1,-1, 1,-1, -1,1, 1,1]);
+      const buffer = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+      gl.bufferData(gl.ARRAY_BUFFER, vertices, gl.STATIC_DRAW);
+      
+      const position = gl.getAttribLocation(program, 'position');
+      gl.enableVertexAttribArray(position);
+      gl.vertexAttribPointer(position, 2, gl.FLOAT, false, 0, 0);
+      
+      const timeLocation = gl.getUniformLocation(program, 'time');
+      const resolutionLocation = gl.getUniformLocation(program, 'resolution');
+      const mouseLocation = gl.getUniformLocation(program, 'mouse');
+      
+      let mouseX = 0.5, mouseY = 0.5;
+      shaderCanvas.addEventListener('mousemove', (e) => {
+        const rect = shaderCanvas.getBoundingClientRect();
+        mouseX = (e.clientX - rect.left) / rect.width;
+        mouseY = 1.0 - (e.clientY - rect.top) / rect.height;
+      });
+      
+      function renderShader(time) {
+        gl.uniform1f(timeLocation, time * 0.001);
+        gl.uniform2f(resolutionLocation, shaderCanvas.width, shaderCanvas.height);
+        gl.uniform2f(mouseLocation, mouseX, mouseY);
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+        requestAnimationFrame(renderShader);
+      }
+      requestAnimationFrame(renderShader);
+    }
+    
+    // ═══════════════════════════════════════════════════════════
+    // MOUSE GLITCH TRAIL
+    // ═══════════════════════════════════════════════════════════
+    
+    document.addEventListener('mousemove', (e) => {
+      if (Math.random() > 0.9) {
+        const glitch = document.createElement('div');
+        glitch.style.cssText = `
+          position: fixed;
+          left: ${e.clientX}px;
+          top: ${e.clientY}px;
+          width: ${10 + Math.random() * 30}px;
+          height: ${2 + Math.random() * 5}px;
+          background: rgba(255, 68, 68, ${0.3 + Math.random() * 0.5});
+          pointer-events: none;
+          z-index: 9999;
+          mix-blend-mode: screen;
+        `;
+        document.body.appendChild(glitch);
+        setTimeout(() => glitch.remove(), 200);
+      }
+    });
+  </script>
+</body>
+</html>
